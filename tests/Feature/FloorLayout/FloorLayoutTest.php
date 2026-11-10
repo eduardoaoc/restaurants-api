@@ -38,6 +38,7 @@ class FloorLayoutTest extends TestCase
     private function document(array $overrides = []): array
     {
         return array_replace_recursive([
+            'expected_revision' => 0,
             'version' => 1,
             'floor' => ['width' => 20, 'depth' => 16, 'gridStep' => 0.25],
             'tables' => [
@@ -165,6 +166,7 @@ class FloorLayoutTest extends TestCase
         $this->as($owner)->putJson($this->url($restaurant), $this->document())->assertOk();
 
         $replacement = $this->withTables([$this->table(['number' => 7])]);
+        $replacement['expected_revision'] = 1;
         $this->as($owner)->putJson($this->url($restaurant), $replacement)->assertOk();
 
         $this->assertDatabaseCount('restaurant_floor_layouts', 1);

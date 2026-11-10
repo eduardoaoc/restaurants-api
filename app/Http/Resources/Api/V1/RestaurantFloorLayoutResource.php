@@ -18,6 +18,7 @@ class RestaurantFloorLayoutResource extends JsonResource
     {
         return [
             'version' => $this->schema_version,
+            'revision' => (int) $this->revision,
             'floor' => $this->layout['floor'],
             'entrance' => $this->layout['entrance'] ?? null,
             'tables' => $this->layout['tables'],

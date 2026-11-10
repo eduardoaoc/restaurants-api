@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\FloorLayout\ReplaceRestaurantFloorLayoutAction;
+use App\Exceptions\FloorLayoutRevisionConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\FloorLayout\ReplaceRestaurantFloorLayoutRequest;
 use App\Http\Resources\Api\V1\RestaurantFloorLayoutResource;
@@ -39,7 +40,7 @@ class FloorLayoutController extends Controller
             new OA\Parameter(name: 'restaurant', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
         ],
         responses: [
-            new OA\Response(response: 200, description: '{data: {floor_layout: {version, floor, tables, updated_at} | null}}'),
+            new OA\Response(response: 200, description: '{data: {floor_layout: {version, revision, floor, entrance, tables, updated_at} | null}}'),
             new OA\Response(response: 401, description: 'Unauthenticated'),
             new OA\Response(response: 403, description: 'The user is not allowed to view this floor layout'),
             new OA\Response(response: 404, description: 'Restaurant not found, or outside the user\'s scope'),
@@ -68,14 +69,15 @@ class FloorLayoutController extends Controller
             new OA\Parameter(name: 'restaurant', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
         ],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            description: '{version: 1, floor: {width, depth, gridStep}, entrance?: {x, z}, tables: [{id (uuid), backendTableId?: integer|null, number, shape, seats, position: {x, z}, rotation}]}'
+            description: '{expected_revision: integer (0 = no layout yet), version: 1, floor: {width, depth, gridStep}, entrance?: {x, z}, tables: [{id (uuid), backendTableId?: integer|null, number, shape, seats, position: {x, z}, rotation}]}'
         )),
         responses: [
             new OA\Response(response: 200, description: 'Saved; returns the canonical stored document'),
             new OA\Response(response: 401, description: 'Unauthenticated'),
             new OA\Response(response: 403, description: 'The user is not allowed to manage this floor layout'),
             new OA\Response(response: 404, description: 'Restaurant not found, or outside the user\'s scope'),
-            new OA\Response(response: 422, description: 'Validation error (including unsupported version). Nothing is persisted.'),
+            new OA\Response(response: 409, description: 'expected_revision is stale: the layout changed since the client loaded it. Nothing is persisted; data.current_revision tells what to reload.'),
+            new OA\Response(response: 422, description: 'Validation error (including unsupported version, or a missing expected_revision). Nothing is persisted.'),
         ]
     )]
     public function update(ReplaceRestaurantFloorLayoutRequest $request, int $restaurant): JsonResponse
@@ -84,7 +86,22 @@ class FloorLayoutController extends Controller
 
         $this->authorize('manageFloorPlan', $restaurantModel);
 
-        $layout = $this->replaceAction->execute($restaurantModel, $request->validated(), $request->user());
+        $validated = $request->validated();
+
+        try {
+            $layout = $this->replaceAction->execute(
+                $restaurantModel,
+                $validated,
+                $request->user(),
+                (int) $validated['expected_revision'],
+            );
+        } catch (FloorLayoutRevisionConflictException $conflict) {
+            return response()->json([
+                'message' => $conflict->getMessage(),
+                'code' => 'floor_layout_revision_conflict',
+                'data' => ['current_revision' => $conflict->currentRevision],
+            ], 409);
+        }
 
         return response()->json([
             'message' => 'Floor layout saved successfully.',

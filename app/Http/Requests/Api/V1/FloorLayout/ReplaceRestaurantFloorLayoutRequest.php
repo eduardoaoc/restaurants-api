@@ -42,6 +42,8 @@ class ReplaceRestaurantFloorLayoutRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Optimistic concurrency: the revision the edit was based on (0 = the restaurant had no layout yet).
+            'expected_revision' => ['required', 'integer', 'min:0'],
             'version' => ['required', 'integer', Rule::in([1])],
             'floor' => ['required', 'array'],
             'floor.width' => ['required', 'numeric', 'between:4,100'],
