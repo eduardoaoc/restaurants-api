@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\ModifierOptionController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformAuditLogController;
+use App\Http\Controllers\Api\V1\Platform\PlatformInsightsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformInvitationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformOnboardingController;
 use App\Http\Controllers\Api\V1\Platform\PlatformOrganizationController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Api\V1\RestaurantDashboardController;
 use App\Http\Controllers\Api\V1\RestaurantOperationsController;
 use App\Http\Controllers\Api\V1\RestaurantProductController;
 use App\Http\Controllers\Api\V1\RestaurantSettingsController;
+use App\Http\Controllers\Api\V1\SetupWizardController;
 use App\Http\Controllers\Api\V1\StaffController;
 use App\Http\Controllers\Api\V1\StaffInvitationController;
 use App\Http\Controllers\Api\V1\StaffPerformanceController;
@@ -197,6 +199,8 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/restaurants', [PlatformRestaurantController::class, 'index']);
         Route::get('/restaurants/{restaurant}', [PlatformRestaurantController::class, 'show']);
+        Route::get('/restaurants/{restaurant}/insights', [PlatformInsightsController::class, 'restaurant']);
+        Route::get('/overview', [PlatformInsightsController::class, 'overview']);
         Route::patch('/restaurants/{restaurant}/status', [PlatformRestaurantController::class, 'updateStatus']);
 
         Route::get('/audit-logs', [PlatformAuditLogController::class, 'index']);
@@ -323,6 +327,12 @@ Route::prefix('v1')->group(function () {
         // 3D floor layout document (full-document GET/PUT, no per-table CRUD).
         Route::get('/restaurants/{restaurant}/floor-layout', [FloorLayoutController::class, 'show']);
         Route::put('/restaurants/{restaurant}/floor-layout', [FloorLayoutController::class, 'update']);
+
+        // First-time setup assistant: draft answers, one atomic/idempotent apply, completion. See SetupWizardController.
+        Route::get('/restaurants/{restaurant}/setup-wizard', [SetupWizardController::class, 'show']);
+        Route::put('/restaurants/{restaurant}/setup-wizard', [SetupWizardController::class, 'update']);
+        Route::post('/restaurants/{restaurant}/setup-wizard/apply', [SetupWizardController::class, 'apply']);
+        Route::post('/restaurants/{restaurant}/setup-wizard/complete', [SetupWizardController::class, 'complete']);
 
         Route::get('/restaurants/{restaurant}/menu', [MenuController::class, 'show']);
         Route::post('/restaurants/{restaurant}/menu', [MenuController::class, 'store']);

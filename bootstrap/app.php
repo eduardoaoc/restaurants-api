@@ -36,6 +36,7 @@ use App\Exceptions\Public\TableSessionNotPaidForFeedbackException;
 use App\Exceptions\Public\TableSessionNotPaidForVisitException;
 use App\Exceptions\Public\WaiterCallDisabledException;
 use App\Exceptions\Reports\InvalidReportPeriodException;
+use App\Exceptions\SetupWizard\SetupWizardException;
 use App\Exceptions\Staff\CannotReviewSelfException;
 use App\Exceptions\Staff\InvalidPerformancePeriodException;
 use App\Exceptions\Staff\InvalidStaffShiftPeriodException;
@@ -317,6 +318,9 @@ return Application::configure(basePath: dirname(__DIR__))
             $response = response()->json(['error' => $e->toResponseError()], $e->status);
 
             return isset($e->details['retry_after']) ? $response->header('Retry-After', (string) $e->details['retry_after']) : $response;
+        });
+        $exceptions->render(function (SetupWizardException $e, Request $request) {
+            return response()->json(['error' => $e->toResponseError()], $e->status);
         });
         $exceptions->render(function (WhatsAppDeliveryException $e, Request $request) {
             return response()->json(['error' => $e->toResponseError()], $e->status);

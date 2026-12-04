@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\Platform\PlatformRestaurantResource;
 use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Support\Audit\PlatformAuditLogger;
+use App\Support\Platform\PlatformInsights;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use OpenApi\Attributes as OA;
@@ -17,7 +18,10 @@ class PlatformRestaurantController extends Controller
 {
     private const DEFAULT_PER_PAGE = 25;
 
-    public function __construct(private readonly PlatformAuditLogger $auditLogger) {}
+    public function __construct(
+        private readonly PlatformAuditLogger $auditLogger,
+        private readonly PlatformInsights $insights,
+    ) {}
 
     #[OA\Get(
         path: '/api/v1/platform/restaurants',
@@ -29,6 +33,7 @@ class PlatformRestaurantController extends Controller
             new OA\Parameter(name: 'search', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
             new OA\Parameter(name: 'organization_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'status', in: 'query', required: false, schema: new OA\Schema(type: 'string', example: 'active')),
+            new OA\Parameter(name: 'include', in: 'query', required: false, description: 'Pass `insights` to add per-restaurant metrics (owner, staff by role, shifts, orders, last activity).', schema: new OA\Schema(type: 'string', example: 'insights')),
             new OA\Parameter(name: 'per_page', in: 'query', required: false, schema: new OA\Schema(type: 'integer', default: 25)),
             new OA\Parameter(name: 'page', in: 'query', required: false, schema: new OA\Schema(type: 'integer', default: 1)),
         ],
@@ -64,9 +69,15 @@ class PlatformRestaurantController extends Controller
 
         $restaurants = $query->orderByDesc('id')->paginate($perPage);
 
+        $rows = PlatformRestaurantResource::collection($restaurants->items())->resolve($request);
+        if ($request->validated('include') === 'insights') {
+            $metrics = $this->insights->forRestaurants(collect($restaurants->items()));
+            $rows = array_map(fn (array $row) => $row + ['insights' => $metrics[$row['id']] ?? null], $rows);
+        }
+
         return response()->json([
             'data' => [
-                'restaurants' => PlatformRestaurantResource::collection($restaurants->items()),
+                'restaurants' => $rows,
             ],
             'meta' => $this->paginationMeta($restaurants),
         ]);

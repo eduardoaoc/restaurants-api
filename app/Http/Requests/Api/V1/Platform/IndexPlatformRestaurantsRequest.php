@@ -26,6 +26,7 @@ class IndexPlatformRestaurantsRequest extends FormRequest
                 Restaurant::STATUS_INACTIVE,
                 Restaurant::STATUS_SUSPENDED,
             ])],
+            'include' => ['sometimes', 'string', Rule::in(['insights'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];
